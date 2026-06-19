@@ -1,0 +1,160 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  CLIENT
+  AGENT
+}
+
+enum ProjectStatus {
+  CREATED
+  IN_QUEUE
+  ASSIGNED
+  REASSIGNED
+  COMPLETED
+}
+
+enum NotificationStatus {
+  SENT
+  READ
+  DISMISSED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  role      Role
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  @@index([email])
+  @@index([role])
+  @@index([deletedAt])
+
+  client    Client?
+  agent     Agent?
+  auditLogs AuditLog[]
+}
+
+model Client {
+  id        String    @id @default(uuid())
+  userId    String    @unique
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company   String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([userId])
+  @@index([deletedAt])
+
+  projects  Project[]
+}
+
+model Agent {
+  id            String         @id @default(uuid())
+  userId        String         @unique
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isAvailable   Boolean        @default(true)
+  projects      Project[]
+  notifications Notification[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  deletedAt     DateTime?
+
+  @@index([userId])
+  @@index([isAvailable])
+  @@index([deletedAt])
+}
+
+model Project {
+  id            String         @id @default(uuid())
+  title         String
+  description   String
+  status        ProjectStatus  @default(CREATED)
+  price         Float
+
+  clientId      String
+  client        Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  agentId       String?
+  agent         Agent?         @relation(fields: [agentId], references: [id], onDelete: SetNull)
+
+  assets        ProjectAsset[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  deletedAt     DateTime?
+
+  @@index([clientId])
+  @@index([agentId])
+  @@index([status])
+  @@index([deletedAt])
+}
+
+model ProjectAsset {
+  id        String   @id @default(uuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  url       String
+  name      String
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+
+  @@index([projectId])
+  @@index([deletedAt])
+}
+
+model Notification {
+  id        String             @id @default(uuid())
+  projectId String
+  project   Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  agentId   String
+  agent     Agent              @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  message   String
+  status    NotificationStatus @default(SENT)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  deletedAt DateTime?
+
+  @@index([projectId])
+  @@index([agentId])
+  @@index([status])
+  @@index([deletedAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  action    String
+  details   String?
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+
+  @@index([userId])
+  @@index([projectId])
+  @@index([action])
+  @@index([createdAt])
+  @@index([deletedAt])
+}
+
+model RoundRobinState {
+  id          Int      @id @default(1)
+  lastAgentId String?
+  updatedAt   DateTime @updatedAt
+}

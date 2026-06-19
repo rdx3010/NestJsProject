@@ -1,0 +1,7 @@
+export enum ProjectStatus {
+  CREATED = 'CREATED',
+  IN_QUEUE = 'IN_QUEUE',
+  ASSIGNED = 'ASSIGNED',
+  REASSIGNED = 'REASSIGNED',
+  COMPLETED = 'COMPLETED',
+}
